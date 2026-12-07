@@ -12,7 +12,7 @@ Qué hace en cada vuelta (1 sola consulta para todo el país):
 Si la consulta falla, deja el último ticker.json tal cual y lo anota en captura.log.
 
 HORARIO PROGRAMADO: al ejecutarlo, el script queda corriendo y captura solo cada
-INTERVALO_MINUTOS (20 por defecto), a horas fijas: hh:02, hh:22 y hh:42. Cada captura
+INTERVALO_MINUTOS (20 por defecto), a horas fijas: hh:00, hh:20 y hh:40. Cada captura
 se agrega al histórico. Si una captura falla, lo anota y sigue con la siguiente.
 
 Uso:
@@ -38,7 +38,7 @@ USER_AGENT = "ECData-ElComercio-ticker-temperaturas/1.0"
 CARPETA = Path(__file__).resolve().parent   # se reemplaza con --salida
 TEMP_MIN, TEMP_MAX = -30.0, 50.0            # fuera de este rango, la lectura se descarta
 INTERVALO_MINUTOS = 20                      # cada cuántos minutos captura
-DESFASE_MINUTOS = 2                         # captura a hh:02, hh:22, hh:42 (no justo en punto)
+DESFASE_MINUTOS = 0                         # 0 = en punto: hh:00, hh:20, hh:40
 HORA_PERU = timezone(timedelta(hours=-5))
 
 # Orden del ticker: (región que se muestra, estación SENAMHI, departamento en SENAMHI)

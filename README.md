@@ -37,7 +37,7 @@ Requisitos: Python 3.8 o superior (solo biblioteca estándar, no hay que instala
    - Debe terminar con código 0 y dejar `ticker.json` en esa carpeta.
    - En `captura.log` debe aparecer `OK: 2xx estaciones`, sin regiones "sin dato".
 3. Dejarlo corriendo: `python3 captura_ticker.py --salida /ruta/de/salida`
-   - Queda activo y captura solo a las hh:02, hh:22 y hh:42, todo el día.
+   - Queda activo y captura solo a las hh:00, hh:20 y hh:40, todo el día.
    - Si una captura falla, lo anota en el log y sigue con la siguiente.
    - Para que vuelva a arrancar si el servidor se reinicia, conviene dejarlo como servicio (systemd en Linux, o una tarea "al iniciar el sistema" en Windows).
 4. Publicar la carpeta de salida donde el sitio pueda leerla y poner esa ruta en la variable `RAIZ` de `ticker.html`.
