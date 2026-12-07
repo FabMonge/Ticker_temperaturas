@@ -1,6 +1,6 @@
 # Ticker de temperaturas · ECData (El Comercio)
 
-Franja para la portada de elcomercio.pe con la temperatura actual de 10 regiones del Perú, con datos de SENAMHI. Un script la actualiza cada 20 minutos.
+Franja para la portada de elcomercio.pe con la temperatura actual de 10 regiones del Perú, con datos de SENAMHI. El script trae el horario incorporado: una vez arrancado, captura solo cada 20 minutos y guarda todo lo que recolecta.
 
 ## Archivos
 
@@ -33,12 +33,13 @@ La página del lector nunca consulta a SENAMHI: solo lee `ticker.json`. Si el sc
 Requisitos: Python 3.8 o superior (solo biblioteca estándar, no hay que instalar paquetes) y salida HTTPS a `www.senamhi.gob.pe`. No necesita clave ni IP fija.
 
 1. Copiar `captura_ticker.py` al servidor.
-2. Probar una corrida: `python3 captura_ticker.py --salida /ruta/de/salida`
+2. Probar una captura: `python3 captura_ticker.py --una-vez --salida /ruta/de/salida`
    - Debe terminar con código 0 y dejar `ticker.json` en esa carpeta.
    - En `captura.log` debe aparecer `OK: 2xx estaciones`, sin regiones "sin dato".
-3. Programarlo cada 20 minutos:
-   - Linux (cron): `*/20 * * * * /usr/bin/python3 /opt/ticker/captura_ticker.py --salida /var/www/ticker`
-   - Windows: Programador de tareas, cada 20 minutos, aunque no haya sesión iniciada.
+3. Dejarlo corriendo: `python3 captura_ticker.py --salida /ruta/de/salida`
+   - Queda activo y captura solo a las hh:02, hh:22 y hh:42, todo el día.
+   - Si una captura falla, lo anota en el log y sigue con la siguiente.
+   - Para que vuelva a arrancar si el servidor se reinicia, conviene dejarlo como servicio (systemd en Linux, o una tarea "al iniciar el sistema" en Windows).
 4. Publicar la carpeta de salida donde el sitio pueda leerla y poner esa ruta en la variable `RAIZ` de `ticker.html`.
 5. Insertar el `<style>`, el `<div class="ec-temp">` y el `<script>` de `ticker.html` en la plantilla de la portada, debajo del menú. Las clases empiezan con `ec-temp` para no chocar con las del sitio.
 
@@ -48,10 +49,12 @@ Prueba realizada el 7 de diciembre de 2026 desde una PC de ECData (Windows, Pyth
 
 | Opción | Uso |
 |---|---|
+| (sin opciones) | Queda corriendo y captura cada 20 minutos (`INTERVALO_MINUTOS` en el script) |
 | `--salida /ruta` | Carpeta donde escribe los archivos (por defecto, la del script) |
-| `--cada 20` | Repite cada 20 minutos sin terminar (solo para pruebas; en producción, cron) |
+| `--cada 30` | Cambia la frecuencia (en minutos). No conviene bajar de 20: cada estación cambia como máximo una vez por hora |
+| `--una-vez` | Una sola captura y termina: código de salida `0` si salió bien, `1` si falló |
 
-Código de salida: `0` si la captura salió bien, `1` si falló. Sirve para alertas: 3 fallas seguidas = 1 hora sin datos.
+Para revisar que está vivo: en `captura.log` debe aparecer una línea cada 20 minutos. Más de 1 hora sin línea nueva o con 3 `ERROR` seguidos = revisar.
 
 ## Archivos que genera
 

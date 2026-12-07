@@ -11,11 +11,16 @@ Qué hace en cada vuelta (1 sola consulta para todo el país):
   - Guarda todas las estaciones en historico/AAAA-MM-DD.csv (para el dashboard).
 Si la consulta falla, deja el último ticker.json tal cual y lo anota en captura.log.
 
+HORARIO PROGRAMADO: al ejecutarlo, el script queda corriendo y captura solo cada
+INTERVALO_MINUTOS (20 por defecto), a horas fijas: hh:02, hh:22 y hh:42. Cada captura
+se agrega al histórico. Si una captura falla, lo anota y sigue con la siguiente.
+
 Uso:
-    python captura_ticker.py                      -> una captura (para cron / Programador de tareas)
-    python captura_ticker.py --salida /ruta/web   -> escribe los archivos en esa carpeta
-    python captura_ticker.py --cada 20            -> captura cada 20 minutos sin parar (pruebas)
-Código de salida: 0 si la captura salió bien, 1 si falló (sirve para monitoreo).
+    python captura_ticker.py --salida /ruta/datos   -> arranca y se repite solo cada 20 min
+    python captura_ticker.py --cada 30              -> lo mismo, cada 30 minutos
+    python captura_ticker.py --una-vez              -> una sola captura y termina
+                                                       (código de salida 0 = bien, 1 = falló)
+Se detiene con Ctrl+C o cerrando el proceso.
 No necesita instalar nada (Python 3.8+, solo biblioteca estándar).
 """
 
@@ -32,6 +37,8 @@ URL = "https://www.senamhi.gob.pe/mapas/mapa-monitoreo-temp/include/puntos-tempe
 USER_AGENT = "ECData-ElComercio-ticker-temperaturas/1.0"
 CARPETA = Path(__file__).resolve().parent   # se reemplaza con --salida
 TEMP_MIN, TEMP_MAX = -30.0, 50.0            # fuera de este rango, la lectura se descarta
+INTERVALO_MINUTOS = 20                      # cada cuántos minutos captura
+DESFASE_MINUTOS = 2                         # captura a hh:02, hh:22, hh:42 (no justo en punto)
 HORA_PERU = timezone(timedelta(hours=-5))
 
 # Orden del ticker: (región que se muestra, estación SENAMHI, departamento en SENAMHI)
@@ -129,19 +136,36 @@ def una_captura():
     return True
 
 
+def segundos_hasta_la_proxima(ahora, intervalo):
+    """Segundos que faltan para la próxima hora programada (múltiplo del intervalo + desfase)."""
+    minuto_del_dia = ahora.hour * 60 + ahora.minute + ahora.second / 60
+    siguiente = (int((minuto_del_dia - DESFASE_MINUTOS) // intervalo) + 1) * intervalo + DESFASE_MINUTOS
+    return max(1, (siguiente - minuto_del_dia) * 60)
+
+
 def main():
     global CARPETA
-    cada = None
+    intervalo = INTERVALO_MINUTOS
     if "--cada" in sys.argv:
-        cada = int(sys.argv[sys.argv.index("--cada") + 1])
+        intervalo = int(sys.argv[sys.argv.index("--cada") + 1])
     if "--salida" in sys.argv:
         CARPETA = Path(sys.argv[sys.argv.index("--salida") + 1]).resolve()
-        CARPETA.mkdir(parents=True, exist_ok=True)
-    while True:
-        ok = una_captura()
-        if not cada:
-            sys.exit(0 if ok else 1)
-        time.sleep(cada * 60)
+    CARPETA.mkdir(parents=True, exist_ok=True)
+
+    if "--una-vez" in sys.argv:
+        sys.exit(0 if una_captura() else 1)
+
+    log(f"Inicio: captura cada {intervalo} minutos. Salida en {CARPETA}")
+    try:
+        while True:
+            try:
+                una_captura()
+            except Exception as e:  # nada detiene el ciclo
+                log(f"ERROR inesperado: {e}")
+            espera = segundos_hasta_la_proxima(datetime.now(HORA_PERU), intervalo)
+            time.sleep(espera)
+    except KeyboardInterrupt:
+        log("Detenido por el usuario.")
 
 
 if __name__ == "__main__":
