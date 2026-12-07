@@ -1,0 +1,8 @@
+# Archivos que genera el script al correrlo en la raiz del repo
+/ticker.json
+/ticker_data.js
+/captura.log
+/historico/
+*.tmp
+__pycache__/
+.env

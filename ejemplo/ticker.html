@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticker de temperaturas · ECData</title>
+<!-- Roboto: misma tipografía que usa la portada de elcomercio.pe -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  .ec-temp {
+    --ec-amarillo: #FFCB05;
+    --ec-negro: #111;
+    --ec-linea: #3a3a3a;
+    font-family: Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: flex; align-items: stretch;
+    height: 46px; background: var(--ec-negro); color: #fff;
+    overflow: hidden; line-height: 1;
+  }
+  .ec-temp[hidden] { display: none; }
+  .ec-temp__lbl {
+    flex: none; display: flex; align-items: center; gap: 9px;
+    padding: 0 30px 0 18px; background: var(--ec-amarillo); color: var(--ec-negro);
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%);
+  }
+  .ec-temp__lbl svg { width: 13px; height: 20px; flex: none; }
+  .ec-temp__txt { display: flex; flex-direction: column; gap: 3px; }
+  .ec-temp__tit { font-weight: 900; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+  .ec-temp__meta { font-weight: 500; font-size: 11px; }
+  .ec-temp__pista { flex: 1; min-width: 0; position: relative; overflow: hidden; }
+  .ec-temp__cinta { display: inline-flex; align-items: center; height: 100%; white-space: nowrap;
+    animation: ec-temp-avance var(--dur, 40s) linear infinite; }
+  .ec-temp__pista:hover .ec-temp__cinta { animation-play-state: paused; }
+  .ec-temp__item { display: inline-flex; align-items: baseline; gap: 5px; padding: 0 18px;
+    border-right: 1px solid var(--ec-linea); }
+  .ec-temp__rg { font-weight: 500; font-size: 15px; }
+  .ec-temp__t { font-weight: 700; font-size: 15px; color: var(--ec-amarillo); font-variant-numeric: tabular-nums; }
+  @keyframes ec-temp-avance { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .ec-temp__cinta { animation: none; }
+    .ec-temp__pista { overflow-x: auto; }
+  }
+  @media (max-width: 640px) {
+    .ec-temp { height: 42px; }
+    .ec-temp__lbl { padding: 0 22px 0 11px;
+      clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 0 100%); }
+    .ec-temp__lbl .ec-temp__largo { display: none; }
+    .ec-temp__tit { font-size: 11px; } .ec-temp__meta { font-size: 10px; }
+    .ec-temp__item { padding: 0 13px; gap: 4px; }
+    .ec-temp__rg, .ec-temp__t { font-size: 14px; }
+  }
+</style>
+</head>
+<body style="margin:0">
+
+<div class="ec-temp" id="ec-temp" hidden role="region" aria-label="Temperatura ahora en las regiones del Perú">
+  <div class="ec-temp__lbl">
+    <svg viewBox="0 0 12 18" fill="currentColor"><path d="M4 2a2 2 0 1 1 4 0v8.3a4 4 0 1 1-4 0V2zm2 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
+    <div class="ec-temp__txt">
+      <span class="ec-temp__tit" aria-hidden="true"><span class="ec-temp__largo">Temperatura </span>ahora</span>
+      <span class="ec-temp__meta" id="ec-temp-meta"></span>
+    </div>
+  </div>
+  <div class="ec-temp__pista"><div class="ec-temp__cinta" id="ec-temp-cinta"></div></div>
+</div>
+
+<script>
+(function () {
+  var RAIZ = "";                 // ruta donde se publican ticker.json / ticker_data.js
+  var REFRESCO_MIN = 5;          // cada cuántos minutos relee el archivo
+  var VELOCIDAD = 45;            // píxeles por segundo
+  var caja = document.getElementById("ec-temp");
+  var cinta = document.getElementById("ec-temp-cinta");
+  var meta = document.getElementById("ec-temp-meta");
+
+  function grados(t) { return t.toFixed(1).replace(".", ",") + " °C"; }
+  function hora(iso) { var m = /T(\d{2}):(\d{2})/.exec(iso); return m ? m[1] + ":" + m[2] + " h" : ""; }
+
+  function pintar(d) {
+    var items = (d.regiones || []).filter(function (r) { return typeof r.temp === "number"; });
+    if (!items.length) { caja.hidden = true; return; }
+    var html = items.map(function (r) {
+      return '<span class="ec-temp__item"><span class="ec-temp__rg">' + r.region +
+             ':</span><span class="ec-temp__t">' + grados(r.temp) + '</span></span>';
+    }).join("");
+    cinta.innerHTML = html + html.replace(/class="ec-temp__item"/g, 'class="ec-temp__item" aria-hidden="true"');
+    meta.innerHTML = '<span class="ec-temp__largo">Fuente: </span>' + (d.fuente || "SENAMHI") + " · " + hora(d.actualizado);
+    caja.hidden = false;
+    requestAnimationFrame(function () {
+      cinta.style.setProperty("--dur", Math.max(20, cinta.scrollWidth / 2 / VELOCIDAD) + "s");
+    });
+  }
+
+  function porScript() {             // para abrir el HTML directo desde la carpeta (sin servidor)
+    var s = document.createElement("script");
+    s.src = RAIZ + "ticker_data.js?t=" + Date.now();
+    s.onload = function () { if (window.TICKER_DATA) pintar(window.TICKER_DATA); s.remove(); };
+    document.head.appendChild(s);
+  }
+
+  function cargar() {
+    fetch(RAIZ + "ticker.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(pintar)
+      .catch(porScript);
+  }
+
+  cargar();
+  setInterval(cargar, REFRESCO_MIN * 60 * 1000);
+})();
+</script>
+</body>
+</html>
